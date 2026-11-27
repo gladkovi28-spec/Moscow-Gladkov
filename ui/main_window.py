@@ -373,12 +373,17 @@ class MainWindow(QMainWindow):
         StatsDialog(self).exec()
 
     def run_tests(self):
-        import tests as test_module
-        stream = io.StringIO()
-        suite = unittest.defaultTestLoader.loadTestsFromModule(test_module)
-        result = unittest.TextTestRunner(stream=stream, verbosity=2).run(suite)
-        text = stream.getvalue().strip() or "Тесты не найдены"
-        title = ("Тесты пройдены" if result.wasSuccessful() else "Тесты не пройдены")
+        try:
+            import tests as test_module
+            stream = io.StringIO()
+            suite = unittest.defaultTestLoader.loadTestsFromModule(test_module)
+            result = unittest.TextTestRunner(stream=stream, verbosity=2).run(suite)
+            text = stream.getvalue().strip() or "Тесты не найдены"
+            title = ("Тесты пройдены" if result.wasSuccessful()
+                     else "Тесты не пройдены")
+        except Exception as e:
+            title = "Не удалось запустить тесты"
+            text = str(e)
         QMessageBox.information(self, title, text[-3000:])
 
     def export_csv(self):
