@@ -152,11 +152,19 @@ class MainWindow(QMainWindow):
         ov.addWidget(QLabel(
             "Обзор года: в каждом дне — цветные полоски выполненных привычек. "
             "Больше полосок в квадратике — продуктивнее день."))
-        # ползунок прокрутки сетки
+
+        # ползунок прокрутки: диапазон всегда синхронизирован со скроллбаром
         self.overview_slider = QSlider(Qt.Orientation.Horizontal)
         sb = self.combined_scroll.horizontalScrollBar()
+
+        def sync_slider_range(lo, hi):
+            self.overview_slider.setRange(lo, hi)
+            self.overview_slider.setPageStep(max(1, (hi - lo) // 8))
+            self.overview_slider.setEnabled(hi > lo)
+
+        sync_slider_range(sb.minimum(), sb.maximum())
+        sb.rangeChanged.connect(sync_slider_range)
         sb.valueChanged.connect(self.overview_slider.setValue)
-        sb.rangeChanged.connect(self.overview_slider.setMaximum)
         self.overview_slider.valueChanged.connect(sb.setValue)
         ov.addWidget(self.overview_slider)
         self.tabs.addTab(overview_page, "Обзор года")
