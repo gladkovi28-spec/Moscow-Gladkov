@@ -45,3 +45,16 @@ def month_percent(habit, date_strings):
     else:
         expected = max(1, today.day)
     return min(100, round(100 * done / expected))
+
+
+def flame_color(streak):
+    """Цвет огонька для серии. None — огонька нет (серия меньше 3)."""
+    if streak >= 100:
+        return "#a855f7"   # фиолетовый
+    if streak >= 15:
+        return "#ef4444"   # красный
+    if streak >= 5:
+        return "#f97316"   # оранжевый
+    if streak >= 3:
+        return "#fbbf24"   # жёлтый
+    return None

@@ -7,12 +7,13 @@ from matplotlib.figure import Figure
 from PyQt6.QtGui import QColor, QIcon, QPixmap
 from PyQt6.QtWidgets import (
     QComboBox, QDialog, QHBoxLayout, QHeaderView, QLabel, QLineEdit,
-    QMessageBox, QPushButton, QRadioButton, QSpinBox, QTableWidget,
-    QTableWidgetItem, QVBoxLayout,
+    QMessageBox, QPushButton, QSpinBox, QTableWidget, QTableWidgetItem,
+    QVBoxLayout,
 )
 
 from database import get_all_habits, get_archived_habits, get_completions
 from stats import current_streak, month_percent, record_streak
+from ui.widgets import flame_pixmap
 
 COLORS = ["#10b981", "#3b82f6", "#ef4444", "#f59e0b",
           "#8b5cf6", "#06b6d4", "#f97316", "#8d6e63"]
@@ -50,20 +51,21 @@ class HabitDialog(QDialog):
             self.color_combo.setCurrentIndex(index)
         layout.addWidget(self.color_combo)
 
-        self.daily_radio = QRadioButton("Ежедневно")
-        self.weekly_radio = QRadioButton("N раз в неделю:")
-        if habit and habit["freq_type"] == "weekly":
-            self.weekly_radio.setChecked(True)
-        else:
-            self.daily_radio.setChecked(True)
-        layout.addWidget(self.daily_radio)
+        layout.addWidget(QLabel("Частота:"))
+        self.freq_combo = QComboBox()
+        self.freq_combo.addItem("Ежедневно", "daily")
+        self.freq_combo.addItem("N раз в неделю", "weekly")
         row = QHBoxLayout()
-        row.addWidget(self.weekly_radio)
+        row.addWidget(self.freq_combo)
         self.target_spin = QSpinBox()
         self.target_spin.setRange(1, 7)
         if habit and habit["freq_type"] == "weekly":
+            self.freq_combo.setCurrentIndex(1)
             self.target_spin.setValue(habit["freq_target"] or 1)
         row.addWidget(self.target_spin)
+        self.freq_combo.currentIndexChanged.connect(
+            lambda i: self.target_spin.setEnabled(i == 1))
+        self.target_spin.setEnabled(self.freq_combo.currentIndex() == 1)
         layout.addLayout(row)
 
         buttons = QHBoxLayout()
@@ -82,10 +84,8 @@ class HabitDialog(QDialog):
         super().accept()
 
     def get_data(self):
-        if self.daily_radio.isChecked():
-            freq_type, freq_target = "daily", None
-        else:
-            freq_type, freq_target = "weekly", self.target_spin.value()
+        freq_type = self.freq_combo.currentData()
+        freq_target = self.target_spin.value() if freq_type == "weekly" else None
         return {
             "name": self.name_edit.text().strip(),
             "description": self.desc_edit.text().strip(),
@@ -99,7 +99,7 @@ class StatsDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWindowTitle("Статистика")
-        self.resize(580, 480)
+        self.resize(720, 520)
         layout = QVBoxLayout(self)
 
         habits = get_all_habits() + get_archived_habits()
@@ -110,25 +110,41 @@ class StatsDialog(QDialog):
         table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         layout.addWidget(table)
 
-        counts = {}
+        done_sets = {}
         for i, habit in enumerate(habits):
             dates = get_completions(habit["id"])
-            for s in dates:
-                counts[s] = counts.get(s, 0) + 1
-            table.setItem(i, 0, QTableWidgetItem(habit["name"]))
+            done_sets[habit["id"]] = {date.fromisoformat(s) for s in dates}
+
+            name_item = QTableWidgetItem(habit["name"])
+            name_item.setForeground(QColor(habit["color"]))
+            table.setItem(i, 0, name_item)
             table.setItem(i, 1, QTableWidgetItem(str(month_percent(habit, dates))))
-            table.setItem(i, 2, QTableWidgetItem(str(current_streak(dates))))
+            streak = current_streak(dates)
+            streak_item = QTableWidgetItem(str(streak))
+            flame = flame_pixmap(streak, 14)
+            if not flame.isNull():
+                streak_item.setIcon(QIcon(flame))
+            table.setItem(i, 2, streak_item)
             table.setItem(i, 3, QTableWidgetItem(str(record_streak(dates))))
 
-        figure = Figure(figsize=(5, 2.5))
+        # график: за каждый день — стопка закрашенных цветов выполненных привычек
+        figure = Figure(figsize=(7, 3))
         canvas = FigureCanvasQTAgg(figure)
         layout.addWidget(canvas)
 
         today = date.today()
         days = [date(today.year, today.month, d) for d in range(1, today.day + 1)]
-        values = [counts.get(str(d), 0) for d in days]
+        labels = [str(d.day) for d in days]
+        bottom = [0] * len(days)
         ax = figure.add_subplot(111)
-        ax.bar(range(1, today.day + 1), values, color="#10b981")
-        ax.set_title("Отметки по дням (текущий месяц)")
+        for habit in habits:
+            values = [1 if d in done_sets[habit["id"]] else 0 for d in days]
+            if any(values):
+                ax.bar(labels, values, bottom=bottom,
+                       color=habit["color"], label=habit["name"], width=0.8)
+                bottom = [b + v for b, v in zip(bottom, values)]
+        ax.set_title("Выполненные привычки по дням (текущий месяц)")
         ax.set_xlabel("День месяца")
         ax.set_ylabel("Отметок")
+        ax.legend(loc="upper left", bbox_to_anchor=(1.01, 1), fontsize=7)
+        figure.subplots_adjust(right=0.72)
