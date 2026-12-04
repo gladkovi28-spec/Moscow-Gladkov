@@ -388,9 +388,6 @@ class MainWindow(QMainWindow):
             text = str(e)
         QMessageBox.information(self, title, text[-3000:])
 
-    git
-    status
-
     def export_csv(self):
         path, _ = QFileDialog.getSaveFileName(
             self, "Сохранить CSV", "habits.csv", "CSV (*.csv)")
