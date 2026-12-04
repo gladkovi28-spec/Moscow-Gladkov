@@ -374,6 +374,8 @@ class MainWindow(QMainWindow):
 
     def run_tests(self):
         try:
+            import io
+            import unittest
             import tests as test_module
             stream = io.StringIO()
             suite = unittest.defaultTestLoader.loadTestsFromModule(test_module)
@@ -385,6 +387,9 @@ class MainWindow(QMainWindow):
             title = "Не удалось запустить тесты"
             text = str(e)
         QMessageBox.information(self, title, text[-3000:])
+
+    git
+    status
 
     def export_csv(self):
         path, _ = QFileDialog.getSaveFileName(
